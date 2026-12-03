@@ -38,7 +38,7 @@ func part2(path string) {
 			if !isTree(grid, i, j) {
 				continue
 			}
-			for a := 0; a < len(row)-j; a++ {
+			for a := 1; a < len(row)-j; a++ {
 				for b := 0; b < len(grid)-i; b++ {
 					if a+b == 0 {
 						continue
@@ -68,6 +68,6 @@ func isTree(grid [][]uint8, i, j int) bool {
 func main() {
 	// part1(util.ExamplePath(YEAR, DAY))
 	part1(util.InputPath(YEAR, DAY))
-	part2(util.ExamplePath(YEAR, DAY))
-	// part2(util.InputPath(YEAR, DAY))
+	// part2(util.ExamplePath(YEAR, DAY))
+	part2(util.InputPath(YEAR, DAY))
 }
