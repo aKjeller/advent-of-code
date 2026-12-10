@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 
 	util "github.com/aKjeller/advent-of-code/utilities/go"
 	"github.com/aKjeller/advent-of-code/utilities/go/ds"
@@ -43,7 +44,7 @@ type region struct {
 	shelters []vertex
 }
 
-func part1(path string) {
+func getGrids(path string) []grid {
 	input := util.ToString(path)
 
 	areas := strings.Split(input, "\n\n")
@@ -61,8 +62,15 @@ func part1(path string) {
 		grids = append(grids, grid)
 	}
 
-	var regions []region
+	return grids
+}
 
+// ------ part 1 ------
+
+func part1(path string) {
+	grids := getGrids(path)
+
+	var regions []region
 	for _, grid := range grids {
 		var robots []vertex
 		var shelters []vertex
@@ -105,6 +113,7 @@ func part1(path string) {
 	fmt.Println("part1: ", score)
 }
 
+// LOL, each robot can only find one shelter :(
 func lowestSum(arrays [][]int) int {
 	used := make([]bool, len(arrays[0]))
 	best := math.MaxInt
@@ -172,7 +181,123 @@ func dijkstra(graph map[vertex][]edge, start, end vertex) int {
 	return -1
 }
 
+// ------ part 2 ------
+
+func part2(path string) {
+	grids := getGrids(path)
+
+	wg := sync.WaitGroup{}
+	scores := make([]int, len(grids))
+
+	for i, grid := range grids {
+		wg.Go(func() {
+			var robots []vertex
+			var shelters []vertex
+			for i := range grid {
+				for j := range grid[i] {
+					v := vertex{i, j}
+					if grid[v.x][v.y] == '@' {
+						robots = append(robots, v)
+					}
+					if grid[v.x][v.y] == 'S' {
+						shelters = append(shelters, v)
+					}
+				}
+			}
+			scores[i] = multiDijkstra(grid, robots, shelters)
+		})
+	}
+
+	wg.Wait()
+
+	score := 1
+	for _, s := range scores {
+		score *= s
+	}
+
+	fmt.Println("part2: ", score)
+}
+
+func multiDijkstra(grid grid, start []vertex, end []vertex) int {
+	dist := make(map[string]int)
+	dist[hash(start)] = 0
+
+	unvisited := &ds.PriorityQueue[[]vertex]{}
+	heap.Init(unvisited)
+	heap.Push(unvisited, ds.Item[[]vertex]{Value: start, Priority: 0})
+
+	visited := make(map[string]bool)
+
+	for unvisited.Len() > 0 {
+		current := heap.Pop(unvisited).(ds.Item[[]vertex]).Value
+
+		valid := true
+		for i, c := range current {
+			if c.x != end[i].x || c.y != end[i].y {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			return distance(dist, current)
+		}
+
+		if visited[hash(current)] {
+			continue
+		}
+
+		visited[hash(current)] = true
+		for _, dir := range directions {
+			var edge []vertex
+			for _, v := range current {
+				edge = append(edge, getEdgeForDir(grid, v, dir))
+			}
+			if visited[hash(edge)] {
+				continue
+			}
+			newDist := distance(dist, current) + 1
+			if newDist < distance(dist, edge) {
+				dist[hash(edge)] = newDist
+				heap.Push(unvisited, ds.Item[[]vertex]{Value: edge, Priority: newDist + maxManhattan(grid, edge, end)})
+			}
+
+		}
+	}
+	return -1
+}
+
+func hash(v []vertex) string {
+	return byteHashUint8(v)
+}
+
+func maxManhattan(g grid, start []vertex, end []vertex) int {
+	dist := 0
+	for i := range start {
+		dist = max(dist, util.Abs(start[i].x-end[i].x)+util.Abs(start[i].y-end[i].y))
+	}
+	return dist
+}
+
+func distance(dist map[string]int, key []vertex) int {
+	if v, ok := dist[hash(key)]; ok {
+		return v
+	}
+	return math.MaxInt
+}
+
+func getEdgeForDir(grid grid, v vertex, dir direction) vertex {
+	if grid[v.x+dir[0]][v.y] != '#' {
+		v.x = v.x + dir[0]
+	}
+	if grid[v.x][v.y+dir[1]] != '#' {
+		v.y = v.y + dir[1]
+	}
+	return v
+}
+
 func main() {
 	// part1(util.ExamplePath(YEAR, DAY))
-	part1(util.InputPath(YEAR, DAY))
+	// part1(util.InputPath(YEAR, DAY))
+	// part2(util.ExamplePath(YEAR, DAY))
+	part2(util.InputPath(YEAR, DAY))
 }
